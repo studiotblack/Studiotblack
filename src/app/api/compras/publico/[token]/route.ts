@@ -1,11 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { after } from "next/server";
 import { getDb } from "@/lib/financeiro-db";
 import { ensureComprasTables, tokenValido, carregarItensComEstatisticas } from "@/lib/compras-db";
-import { obterGrupoAvisosJid, enviarTextoWhatsApp } from "@/lib/whatsapp/enviar-aviso";
+import { montarAvisoCompras } from "@/lib/compras-aviso";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
 
 const MAX_ITENS = 200;
 
@@ -124,56 +122,14 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ token:
       return NextResponse.json({ error: "Nenhum item válido na lista." }, { status: 400 });
     }
 
-    // Aviso no WhatsApp DEPOIS de responder — a recepção não fica esperando a conexão abrir.
-    // Falha no aviso nunca invalida o envio (a lista já está salva no sistema).
-    // (`semAviso` só vale fora de produção — permite testar o envio sem mandar WhatsApp.)
-    const semAviso = process.env.NODE_ENV !== "production" && b.semAviso === true;
-    after(async () => {
-      if (semAviso) return;
-      try {
-        const sqlCfg = getDb();
-        let destino: string | null = null;
-        try {
-          const [cfg] = await sqlCfg`SELECT "whatsappDestino" FROM "CompraConfig" WHERE id = 'default'`;
-          destino = cfg?.whatsappDestino || null;
-        } finally {
-          await sqlCfg.end();
-        }
-        const jid = destino || (await obterGrupoAvisosJid());
-        if (!jid) return;
-        await enviarTextoWhatsApp(jid, montarAviso(nome, resumo));
-      } catch (err) {
-        console.error("[compras] falha ao avisar no WhatsApp:", err);
-      }
-    });
-
-    return NextResponse.json({ ok: true, id: checklistId, total: resumo.length });
+    // O aviso NÃO sai mais pela sessão do WhatsApp do sistema (caía em silêncio quando a sessão
+    // desconectava e a lista ficava sem aviso — 18/11/2026). Devolve o texto pronto: a tela da
+    // recepção abre o WhatsApp do celular de quem preencheu com a lista já escrita.
+    return NextResponse.json({ ok: true, id: checklistId, total: resumo.length, texto: montarAvisoCompras(nome, resumo) });
   } catch (error: any) {
     console.error("[POST /api/compras/publico]", error);
     return NextResponse.json({ error: "Erro ao enviar a lista. Tente de novo." }, { status: 500 });
   } finally {
     await sql.end();
   }
-}
-
-function montarAviso(nome: string, resumo: { setor: string; nome: string; qtd: number | null; obs: string | null; sugerido: boolean }[]): string {
-  const porSetor = new Map<string, typeof resumo>();
-  for (const r of resumo) {
-    if (!porSetor.has(r.setor)) porSetor.set(r.setor, []);
-    porSetor.get(r.setor)!.push(r);
-  }
-  const agora = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
-  const linhas: string[] = [`🛒 *Lista de compras* — ${nome} (${agora})`, `${resumo.length} ${resumo.length === 1 ? "item" : "itens"}`, ""];
-  for (const [setor, itens] of porSetor) {
-    linhas.push(`*${setor}*`);
-    for (const i of itens) {
-      const qtd = i.qtd ? ` ×${i.qtd}` : "";
-      const obs = i.obs ? ` _(${i.obs})_` : "";
-      const novo = i.sugerido ? " ✨novo" : "";
-      linhas.push(`• ${i.nome}${qtd}${obs}${novo}`);
-    }
-    linhas.push("");
-  }
-  linhas.push("Detalhes e compra em Black Gestão → Compras.");
-  return linhas.join("\n");
 }

@@ -2,6 +2,7 @@
 
 import { use, useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, ChevronUp, Minus, Plus, Send, ShoppingCart } from "lucide-react";
+import { linkWhatsApp } from "@/lib/compras-aviso";
 
 // Checkpoint semanal da recepção — página PÚBLICA (sem login), pensada pro celular.
 // O acesso é pelo token na URL; o rascunho fica só no aparelho (localStorage).
@@ -37,6 +38,7 @@ export default function ChecklistPublico({ params }: { params: Promise<{ token: 
   const [enviando, setEnviando] = useState(false);
   const [erroEnvio, setErroEnvio] = useState("");
   const [enviado, setEnviado] = useState<number | null>(null);
+  const [textoZap, setTextoZap] = useState("");
 
   useEffect(() => {
     fetch(`/api/compras/publico/${token}`)
@@ -121,6 +123,7 @@ export default function ChecklistPublico({ params }: { params: Promise<{ token: 
       const j = await res.json();
       if (!res.ok) throw new Error(j.error || "Erro ao enviar");
       try { localStorage.removeItem(chaveRascunho); } catch { /* ignora */ }
+      setTextoZap(j.texto ?? "");
       setEnviado(j.total);
     } catch (e: any) {
       setErroEnvio(e.message || "Erro ao enviar. Tente de novo.");
@@ -147,8 +150,23 @@ export default function ChecklistPublico({ params }: { params: Promise<{ token: 
         <div style={{ width: 72, height: 72, borderRadius: "50%", background: "var(--color-success-dim)", display: "inline-flex", alignItems: "center", justifyContent: "center", color: "var(--color-success)" }}>
           <Check size={36} />
         </div>
-        <h1 style={{ color: "var(--color-cream)", fontSize: "1.4rem", marginTop: "1rem" }}>Lista enviada!</h1>
-        <p style={{ color: "var(--color-cream-dim)" }}>{enviado} {enviado === 1 ? "item" : "itens"} chegaram para a compra. Obrigado.</p>
+        <h1 style={{ color: "var(--color-cream)", fontSize: "1.4rem", marginTop: "1rem" }}>Lista salva!</h1>
+        <p style={{ color: "var(--color-cream-dim)" }}>{enviado} {enviado === 1 ? "item" : "itens"} {enviado === 1 ? "foi" : "foram"} para o sistema de compras.</p>
+        {textoZap && (
+          <>
+            <p style={{ color: "var(--color-cream)", fontWeight: 600, marginTop: "1.25rem" }}>Agora avise no WhatsApp:</p>
+            <a
+              href={linkWhatsApp(textoZap)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-gold btn-lg"
+              style={{ width: "100%", justifyContent: "center", textDecoration: "none", marginTop: "0.5rem" }}
+            >
+              <Send size={18} /> Enviar no WhatsApp
+            </a>
+            <p style={{ color: "var(--color-muted)", fontSize: "0.85rem", marginTop: "0.5rem" }}>Abre o seu WhatsApp com a lista pronta; é só escolher o contato e enviar.</p>
+          </>
+        )}
         <button className="btn btn-ghost" style={{ marginTop: "1.5rem" }} onClick={() => location.reload()}>Fazer outra lista</button>
       </div>
     );

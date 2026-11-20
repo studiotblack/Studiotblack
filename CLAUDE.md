@@ -308,9 +308,13 @@ da recepção chegou a ter 2 meses em setembro) — explicar isso ao comparar me
   propósito (a recepção não conta). Item já pedido e ainda pendente aparece
   "aguardando compra" (dá pra "pedir de novo"). "Outro item" cria `CompraItem`
   com `aprovado=false` (entra no pedido; o dono aprova em Itens).
-- Envio avisa no WhatsApp via `after()` para `CompraConfig.whatsappDestino` (5512988340011, editável na aba Link; vazio = grupo de avisos; número solto é resolvido por `sock.onWhatsApp`, `enviar-aviso.ts`) —
-  falha no aviso não invalida o envio. `semAviso:true` no POST só funciona fora
-  de produção (usar nos testes pra não mandar mensagem de verdade).
+- **O aviso NÃO sai mais pela sessão do WhatsApp do sistema** (desde 20/11/2026). A lista de
+  18/11 (Ana, 24 itens) foi salva mas o aviso nunca chegou: a sessão tinha caído e a falha só ia
+  pro `console.error`, sem registro nem aviso. Agora o POST devolve `texto` (`src/lib/compras-aviso.ts`)
+  e a tela da recepção mostra o botão **"Enviar no WhatsApp"** (`https://wa.me/?text=…`, sem número:
+  quem está com o celular escolhe o contato). A tela Compras tem o mesmo botão em cada "Envio
+  recente" pra reenviar. A lista continua gravada ANTES de qualquer aviso (`CompraChecklist`).
+  `CompraConfig.whatsappDestino` e `/api/compras/config` ficaram sem uso.
 - **Vincular ao Contas a Pagar é decisão do dono** (botão geral + modal
   Sim/Não, `POST /api/compras/vincular`): vira UM lançamento `pagar` rateado por
   tipo — revenda → 1.1.2.01.001, consumo → 1.1.2.02.011 — com `FOR UPDATE` pra

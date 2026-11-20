@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, ClipboardList, Copy, Link2, Package, Plus, RefreshCw, ShoppingCart, Undo2, X } from "lucide-react";
+import { Check, ClipboardList, Copy, Link2, MessageCircle, Package, Plus, RefreshCw, ShoppingCart, Undo2, X } from "lucide-react";
+import { linkWhatsApp, montarAvisoCompras } from "@/lib/compras-aviso";
 
 interface ItemCadastro {
   id: string; setor: string; nome: string; tipo: string; ordem: number; ativo: boolean; aprovado: boolean;
@@ -181,6 +182,16 @@ export default function ComprasPage() {
                     <span style={{ color: "var(--color-muted)", fontSize: "0.8rem" }}>{quando(c.criadoEm)}</span>
                     <span className="badge badge-info">{c.itens.length} itens</span>
                     {abertos > 0 ? <span className="badge badge-warning">{abertos} a comprar</span> : <span className="badge badge-success">tudo comprado</span>}
+                    <a
+                      className="btn btn-ghost btn-sm"
+                      style={{ marginLeft: "auto", textDecoration: "none" }}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="Abre o WhatsApp com a lista deste envio pronta"
+                      href={linkWhatsApp(montarAvisoCompras(c.preenchidoPor, c.itens.map((p) => ({ setor: p.setor, nome: p.nome, qtd: p.quantidade, obs: p.observacao, sugerido: !p.aprovado })), quando(c.criadoEm)))}
+                    >
+                      <MessageCircle size={14} /> WhatsApp
+                    </a>
                   </div>
                   {c.observacao && <div style={{ fontSize: "0.85rem", color: "var(--color-cream-dim)", marginTop: 4 }}>“{c.observacao}”</div>}
                 </div>
@@ -301,21 +312,6 @@ function AbaLink({ token, onToken }: { token: string | null; onToken: (t: string
   const [erro, setErro] = useState("");
   const url = token && typeof window !== "undefined" ? `${window.location.origin}/compras/lista/${token}` : "";
 
-  const [destino, setDestino] = useState("");
-  const [destinoMsg, setDestinoMsg] = useState("");
-  const formatarNumero = (d: string) => (d.length === 13 ? `+${d.slice(0, 2)} ${d.slice(2, 4)} ${d.slice(4, 9)}-${d.slice(9)}` : d ? `+${d}` : "");
-  useEffect(() => {
-    fetch("/api/compras/config").then((r) => (r.ok ? r.json() : null)).then((j) => j && setDestino(formatarNumero(j.whatsappDestino ?? "")));
-  }, []);
-  const salvarDestino = async () => {
-    setDestinoMsg("");
-    const r = await fetch("/api/compras/config", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ whatsappDestino: destino }) });
-    const j = await r.json();
-    if (!r.ok) { setDestinoMsg(j.error || "Erro ao salvar"); return; }
-    setDestino(formatarNumero(j.whatsappDestino));
-    setDestinoMsg("Salvo.");
-  };
-
   const copiar = async () => {
     try { await navigator.clipboard.writeText(url); setCopiado(true); setTimeout(() => setCopiado(false), 2000); } catch { /* sem clipboard */ }
   };
@@ -346,12 +342,7 @@ function AbaLink({ token, onToken }: { token: string | null; onToken: (t: string
       <hr style={{ border: "none", borderTop: "1px solid var(--color-border)", width: "100%" }} />
       <h2 style={{ margin: 0, fontSize: "1.05rem", color: "var(--color-cream)" }}>Aviso por WhatsApp</h2>
       <div style={{ color: "var(--color-cream-dim)", fontSize: "0.9rem" }}>
-        Quando a recepção envia a lista, a mensagem chega neste número. Deixe em branco para usar o grupo de avisos.
-      </div>
-      <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}>
-        <input value={destino} onChange={(e) => setDestino(e.target.value)} placeholder="+55 12 98834-0011" inputMode="tel" style={{ ...inp, minWidth: 220 }} />
-        <button className="btn btn-gold btn-sm" onClick={salvarDestino}>Salvar</button>
-        {destinoMsg && <span style={{ fontSize: "0.85rem", color: destinoMsg.startsWith("Salvo") ? "var(--color-success)" : "var(--color-danger)" }}>{destinoMsg}</span>}
+        Depois de salvar a lista, a tela mostra o botão “Enviar no WhatsApp”: ele abre o WhatsApp do celular de quem preencheu, com a lista pronta, e ela escolhe o contato. Não depende da conexão do sistema. Em “Envios recentes”, cada envio também tem o botão WhatsApp para reenviar.
       </div>
       {erro && <div style={{ color: "var(--color-danger)" }}>{erro}</div>}
 
