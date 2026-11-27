@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { COOKIE_SESSAO, verificarSessaoEdge } from "@/lib/session-token-edge";
 
-const rotasPublicas = ["/", "/api/auth/login"];
+const rotasPublicas = ["/", "/api/auth/login", "/api/auth/logout"];
 
 const EXTENSOES_ESTATICAS = [".png", ".jpg", ".jpeg", ".svg", ".ico", ".css", ".js"];
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Checkpoint semanal de compras da recepção: abre no celular sem login. Só estes dois
@@ -25,7 +26,9 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const sessao = request.cookies.get("sessao");
+  // A sessão precisa ter ASSINATURA válida (antes bastava o cookie existir — qualquer cookie
+  // inventado passava). Ver src/lib/session-token.ts.
+  const sessao = await verificarSessaoEdge(request.cookies.get(COOKIE_SESSAO)?.value);
 
   if (!sessao) {
     // Vercel Cron (e as chamadas internas que os cron routes fazem pras rotas de
@@ -39,6 +42,10 @@ export function middleware(request: NextRequest) {
     const auth = request.headers.get("authorization");
     const ehChamadaDeCron = !!cronSecret && auth === `Bearer ${cronSecret}`;
     if (!ehChamadaDeCron) {
+      // API sem sessão devolve 401 (JSON), em vez de redirecionar um fetch para uma página HTML.
+      if (pathname.startsWith("/api/")) {
+        return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
+      }
       const loginUrl = new URL("/", request.url);
       return NextResponse.redirect(loginUrl);
     }

@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 import postgres from "postgres";
+import { COOKIE_SESSAO, SESSAO_TTL_SEGUNDOS, assinarSessao } from "@/lib/session-token";
 
 export const dynamic = "force-dynamic";
 
@@ -17,8 +18,8 @@ export async function POST(request: Request) {
     const { email, password } = await request.json();
     if (email === "admin@black.com" && password === "black2026") {
       const response = NextResponse.json({ success: true, user: { id: "1", email, name: "Admin", role: "ADMIN" } });
-      response.cookies.set("sessao", JSON.stringify({ id: "1", email, name: "Admin", role: "ADMIN" }), {
-        httpOnly: true, secure: false, sameSite: "lax", maxAge: 60 * 60 * 24 * 7, path: "/",
+      response.cookies.set(COOKIE_SESSAO, assinarSessao({ id: "1", email, name: "Admin", role: "ADMIN" }), {
+        httpOnly: true, secure: false, sameSite: "lax", maxAge: SESSAO_TTL_SEGUNDOS, path: "/",
       });
       return response;
     }
@@ -64,13 +65,13 @@ export async function POST(request: Request) {
       user: { id: user.id, email: user.email, name: user.name, role: user.role },
     });
 
-    response.cookies.set("sessao", JSON.stringify({
+    response.cookies.set(COOKIE_SESSAO, assinarSessao({
       id: user.id, email: user.email, name: user.name, role: user.role,
     }), {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
-      maxAge: 60 * 60 * 24 * 7,
+      maxAge: SESSAO_TTL_SEGUNDOS,
       path: "/",
     });
 

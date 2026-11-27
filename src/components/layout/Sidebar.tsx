@@ -149,7 +149,18 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }: SidebarPr
             </span>
           </div>
         </div>
-        <Link href="/" className="sidebar-item" style={{ padding: "0.625rem 0.875rem", display: "flex", alignItems: "center", gap: "0.75rem" }} title={collapsed ? "Sair" : undefined}>
+        <Link
+          href="/"
+          className="sidebar-item"
+          style={{ padding: "0.625rem 0.875rem", display: "flex", alignItems: "center", gap: "0.75rem" }}
+          title={collapsed ? "Sair" : undefined}
+          onClick={async (e) => {
+            // encerra a sessão no servidor (apaga o cookie) antes de voltar para o login
+            e.preventDefault();
+            try { await fetch("/api/auth/logout", { method: "POST" }); } catch { /* segue para o login mesmo assim */ }
+            window.location.href = "/";
+          }}
+        >
           <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 24, flexShrink: 0 }}>
             <LogOut size={16} />
           </div>

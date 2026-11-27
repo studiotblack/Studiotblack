@@ -1,20 +1,10 @@
 import { NextRequest } from "next/server";
+import { COOKIE_SESSAO, verificarSessao, type Sessao } from "@/lib/session-token";
 
-interface Sessao {
-  id: string;
-  email: string;
-  name?: string;
-  role: string;
-}
-
+// A sessão só vale se a assinatura do cookie conferir (ver session-token.ts). Cookie inventado,
+// alterado ou vencido devolve null.
 export function getSessao(request: NextRequest): Sessao | null {
-  const raw = request.cookies.get("sessao")?.value;
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as Sessao;
-  } catch {
-    return null;
-  }
+  return verificarSessao(request.cookies.get(COOKIE_SESSAO)?.value);
 }
 
 export function isAdminRequest(request: NextRequest): boolean {

@@ -292,6 +292,17 @@ da recepção chegou a ter 2 meses em setembro) — explicar isso ao comparar me
   consulta de `pg_class.relrowsecurity` e `has_table_privilege('anon', ...)`.
   Dado sensível guardado no banco: sessão do WhatsApp, chave privada e
   certificado do Sicoob (`ContaBancaria`), hash de senha (`User`).
+- **Sessão ASSINADA (desde 27/11/2026).** Até então o cookie `sessao` era um JSON puro e o
+  `middleware.ts` só checava se ele EXISTIA: qualquer `Cookie: sessao=x` (ou um JSON com
+  `role: ADMIN`) recebia 200 de toda a API financeira em produção. Agora o cookie é
+  `v1.<payload>.<HMAC-SHA256>` com validade de 7 dias (`src/lib/session-token-edge.ts` +
+  `session-token.ts`); cookie inventado, alterado ou vencido = 401 (API) / redirect (página).
+  Segredo: `SESSION_SECRET` se existir, senão derivado da `DATABASE_URL`; sem nenhum dos dois
+  em produção, falha fechado. **O middleware roda no Edge: não pode importar `node:crypto`/
+  `Buffer`** — a parte Edge usa só Web Crypto; as rotas de API usam a parte Node (mesma conta).
+  Testar sempre com `next build` + `curl` com cookie inventado antes de subir mudança de auth.
+  "Sair" agora chama `POST /api/auth/logout` (apaga o cookie). Pendentes de segurança: limite
+  de tentativas no login, papéis além de ADMIN nas rotas e `SESSION_SECRET` dedicado na Vercel.
 
 ## Módulo Compras (checklist semanal da recepção) — criado em 15/10/2026
 
