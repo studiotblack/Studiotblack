@@ -18,9 +18,12 @@ export async function middleware(request: NextRequest) {
   const isArquivoEstatico =
     pathname.startsWith("/_next") ||
     pathname.startsWith("/favicon") ||
-    EXTENSOES_ESTATICAS.some(function (ext) {
-      return pathname.endsWith(ext);
-    });
+    // Extensão de arquivo só vale fora de /api/: antes, GET /api/<rota>/x.js pulava a autenticação
+    // (um [id] terminado em .js/.css/.png passava sem sessão).
+    (!pathname.startsWith("/api/") &&
+      EXTENSOES_ESTATICAS.some(function (ext) {
+        return pathname.endsWith(ext);
+      }));
 
   if (isRotaPublica || isArquivoEstatico) {
     return NextResponse.next();

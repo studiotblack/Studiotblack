@@ -331,6 +331,27 @@ da recepção chegou a ter 2 meses em setembro) — explicar isso ao comparar me
   tipo — revenda → 1.1.2.01.001, consumo → 1.1.2.02.011 — com `FOR UPDATE` pra
   não vincular duas vezes. Nada vira lançamento sozinho.
 
+## Módulo Loja — fase 1 (27/11/2026; pedidos/pagamentos/cupons ainda NÃO existem)
+
+- Admin em `/loja` (`src/app/(sistema)/loja/page.tsx`), API `/api/loja/admin/*` (só ADMIN), código em
+  `src/lib/loja/` (`loja-db.ts` DDL, `estoque.ts`, `produtos.ts`, `validacao.ts`, `admin-api.ts`).
+- **Estoque = livro-razão append-only (`LojaEstoqueMov`) + saldo em cache (`LojaEstoqueSaldo`) na MESMA
+  transação**, com reserva de validade curta. Ordem de trava: saldo (`FOR UPDATE`) primeiro, reserva depois;
+  pedido com várias variações deve travar em ordem de `variacaoId`. `LojaEstoqueMov`/`LojaAuditoria` bloqueiam
+  UPDATE/DELETE/TRUNCATE por trigger. Dinheiro em centavos inteiros.
+- `reservar` só aceita variação ativa de produto `ativo`, é idempotente por `pedidoId`+variação e libera as
+  reservas vencidas da variação antes de checar. `consumirReserva` recusa `pedidoId` divergente e, se a reserva
+  já expirou/foi liberada, devolve `semEstoque: true` — **a fase 2 DEVE tratar isso (pagou sem estoque: reservar
+  de novo ou estornar), nunca ignorar**. Devolução limitada ao vendido do pedido.
+- Cron diário `/api/loja/cron/expirar-reservas` (CRON_SECRET) em `vercel.json`.
+- `ensureLojaTables` só aplica trigger/RLS/REVOKE se ainda não estiverem aplicados (evita trava a cada cold start).
+- Fase 2 precisa gravar **snapshot de preço e SKU** no item do pedido (preço/SKU da variação mudam).
+- Bug de segurança achado na revisão e corrigido: o middleware liberava QUALQUER `/api/...` terminado em
+  `.js/.css/.png` sem sessão — a exceção de arquivo estático agora vale só fora de `/api/`.
+- Pendentes de segurança (não feitos): reconferir `User.ativo/role` no banco nas escritas da Loja (sessão de
+  7 dias sem revogação), limite de tentativas no login, remover o login de dev com senha fixa em produção,
+  `SESSION_SECRET` dedicado, checagem de `Origin` nas escritas, limite de reservas por IP na loja pública.
+
 ## Site do studio e apresentação (outros entregáveis)
 
 - **Site NO AR (desde 13/10/2026):** `https://www.studiotblack.com.br`. O trabalho
