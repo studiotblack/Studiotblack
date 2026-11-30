@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="Frasco com válvula pump e pote de creme para cachos">
+  <defs>
+    <radialGradient id="fundo" cx="50%" cy="38%" r="75%">
+      <stop offset="0" stop-color="#3a342f"/>
+      <stop offset="0.55" stop-color="#1c1c1a"/>
+      <stop offset="1" stop-color="#0e0e0d"/>
+    </radialGradient>
+    <linearGradient id="corpo" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#4a443f"/>
+      <stop offset="0.22" stop-color="#2a2725"/>
+      <stop offset="0.6" stop-color="#141413"/>
+      <stop offset="1" stop-color="#0b0b0a"/>
+    </linearGradient>
+    <linearGradient id="bronze" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f8d6bb"/>
+      <stop offset="0.5" stop-color="#edbd9a"/>
+      <stop offset="1" stop-color="#a97b59"/>
+    </linearGradient>
+    <linearGradient id="brilho" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="sombra" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14"/></filter>
+  </defs>
+
+  <rect width="800" height="1000" fill="url(#fundo)"/>
+  <ellipse cx="400" cy="888" rx="250" ry="26" fill="#000" opacity="0.55" filter="url(#sombra)"/>
+  <ellipse cx="636" cy="884" rx="110" ry="16" fill="#000" opacity="0.5" filter="url(#sombra)"/>
+
+  <!-- pote -->
+  <rect x="562" y="790" width="148" height="92" rx="16" fill="url(#corpo)" stroke="#edbd9a" stroke-opacity="0.25"/>
+  <rect x="552" y="758" width="168" height="40" rx="10" fill="url(#bronze)"/>
+  <rect x="552" y="758" width="168" height="14" rx="7" fill="url(#brilho)"/>
+  <rect x="578" y="822" width="116" height="1.5" fill="#edbd9a" opacity="0.7"/>
+  <text x="636" y="848" text-anchor="middle" font-family="'Bodoni Moda', Georgia, serif" font-size="16" letter-spacing="3" fill="#edbd9a">T BLACK</text>
+
+  <!-- frasco -->
+  <rect x="280" y="380" width="240" height="502" rx="46" fill="url(#corpo)" stroke="#edbd9a" stroke-opacity="0.28" stroke-width="1.5"/>
+  <rect x="302" y="414" width="16" height="430" rx="8" fill="url(#brilho)"/>
+  <rect x="350" y="336" width="100" height="62" rx="12" fill="#1c1b1a" stroke="#edbd9a" stroke-opacity="0.2"/>
+  <rect x="334" y="312" width="132" height="30" rx="7" fill="url(#bronze)"/>
+  <rect x="334" y="312" width="132" height="11" rx="5" fill="url(#brilho)"/>
+  <rect x="388" y="252" width="24" height="64" fill="#8c6a50"/>
+  <rect x="338" y="214" width="154" height="46" rx="12" fill="url(#bronze)"/>
+  <rect x="338" y="214" width="154" height="16" rx="8" fill="url(#brilho)"/>
+  <rect x="470" y="226" width="64" height="20" rx="10" fill="url(#bronze)"/>
+
+  <!-- rótulo -->
+  <rect x="306" y="512" width="188" height="262" rx="8" fill="#131312" stroke="#edbd9a" stroke-width="1.6"/>
+  <rect x="318" y="524" width="164" height="238" rx="4" fill="none" stroke="#edbd9a" stroke-opacity="0.35"/>
+  <text x="400" y="590" text-anchor="middle" font-family="'Bodoni Moda', Georgia, serif" font-size="36" letter-spacing="8" fill="#edbd9a">STUDIO</text>
+  <text x="400" y="636" text-anchor="middle" font-family="'Bodoni Moda', Georgia, serif" font-size="36" letter-spacing="8" fill="#edbd9a">T BLACK</text>
+  <rect x="352" y="662" width="96" height="1.5" fill="#edbd9a" opacity="0.8"/>
+  <text x="400" y="698" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="14" letter-spacing="4" fill="#d4c3b9">CREME PARA</text>
+  <text x="400" y="722" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="14" letter-spacing="4" fill="#d4c3b9">CACHOS</text>
+  <text x="400" y="752" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="12" letter-spacing="2" fill="#9c8e85">250 ml</text>
+</svg>

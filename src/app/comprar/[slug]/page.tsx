@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const p = await obterProdutoPublico(slug);
-  return { title: p ? `${p.nome} · Studio T'Black` : "Loja · Studio T'Black", robots: { index: false, follow: false } };
+  return { title: p ? `${p.nome} · Studio T Black` : "Loja · Studio T Black", robots: { index: false, follow: false } };
 }
 
 export default async function ProdutoPage({ params }: { params: Promise<{ slug: string }> }) {

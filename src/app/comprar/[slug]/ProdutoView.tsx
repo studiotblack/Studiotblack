@@ -65,7 +65,7 @@ export default function ProdutoView({ produto }: { produto: ProdutoPublico }) {
       </div>
 
       <div>
-        <div className="lp-eyebrow">{produto.origem === "proprio" ? "Linha Studio T'Black" : "Seleção do studio"}</div>
+        <div className="lp-eyebrow">{produto.origem === "proprio" ? "Linha Studio T Black" : "Seleção do studio"}</div>
         <h1>{produto.nome}</h1>
         <div className="lp-preco">{brl(variacao.precoCentavos)}</div>
         <div className="lp-nota">Pagamento por Pix. Aprovação em segundos.</div>
