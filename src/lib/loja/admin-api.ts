@@ -3,7 +3,7 @@ import { getSessao } from "@/lib/session";
 import { getDb } from "@/lib/financeiro-db";
 import { ensureLojaTables } from "@/lib/loja/loja-db";
 import { EstoqueError } from "@/lib/loja/estoque";
-import { ErroValidacao } from "@/lib/loja/validacao";
+import { ErroHttp, ErroValidacao } from "@/lib/loja/validacao";
 import { ErroConflito } from "@/lib/loja/produtos";
 import type { Ator } from "@/lib/loja/estoque";
 import type { Sql } from "@/lib/financeiro-db";
@@ -21,6 +21,7 @@ export function exigirAdmin(request: NextRequest): { ator: Ator } | NextResponse
 
 export function respostaErro(e: unknown, contexto: string): NextResponse {
   if (e instanceof ErroValidacao) return NextResponse.json({ error: e.message, campo: e.campo }, { status: 422 });
+  if (e instanceof ErroHttp) return NextResponse.json({ error: e.message }, { status: e.status });
   if (e instanceof ErroConflito) return NextResponse.json({ error: e.message }, { status: 409 });
   if (e instanceof EstoqueError) {
     const status = e.code === "VARIACAO_INEXISTENTE" || e.code === "RESERVA_INEXISTENTE" ? 404
@@ -47,8 +48,10 @@ export async function lerJson(request: NextRequest): Promise<Record<string, unkn
   if (!(request.headers.get("content-type") ?? "").toLowerCase().startsWith("application/json")) {
     throw new ErroValidacao("corpo", "Content-Type deve ser application/json.");
   }
+  const texto = await request.text();
+  if (texto.length > 20_000) throw new ErroHttp(413, "Corpo da requisição grande demais.");
   try {
-    const b = await request.json();
+    const b = JSON.parse(texto);
     if (b && typeof b === "object" && !Array.isArray(b)) return b as Record<string, unknown>;
   } catch {
     /* corpo vazio ou inválido */

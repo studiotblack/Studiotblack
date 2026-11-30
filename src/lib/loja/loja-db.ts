@@ -124,6 +124,95 @@ export async function ensureLojaTables(sql: Sql) {
   await sql`CREATE INDEX IF NOT EXISTS "LojaAuditoria_data_idx" ON "LojaAuditoria" ("criadoEm" DESC)`;
 
   // Livro-razão e auditoria não podem ser alterados nem apagados (nem por bug de rota).
+  // ── Fase 2: pedidos e pagamento Pix ─────────────────────────────────────────
+  await sql`CREATE TABLE IF NOT EXISTS "LojaConfig" (chave TEXT PRIMARY KEY, valor TEXT NOT NULL, "atualizadoEm" TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
+
+  // Pedido. cpf fica CIFRADO (AES-256-GCM); só os 2 últimos dígitos ficam em claro para exibição.
+  // tokenHash = sha256 do token secreto que o cliente recebe (a página de status exige o token).
+  await sql`
+    CREATE TABLE IF NOT EXISTS "LojaPedido" (
+      id TEXT PRIMARY KEY,
+      numero BIGINT GENERATED ALWAYS AS IDENTITY,
+      "tokenHash" TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'aguardando_pagamento',
+      "clienteNome" TEXT NOT NULL,
+      "clienteEmail" TEXT NOT NULL,
+      "clienteTelefone" TEXT NOT NULL,
+      "clienteCpfCifrado" TEXT NOT NULL,
+      "clienteCpfFinal" TEXT NOT NULL,
+      observacao TEXT,
+      "subtotalCentavos" INT NOT NULL,
+      "descontoCentavos" INT NOT NULL DEFAULT 0,
+      "totalCentavos" INT NOT NULL,
+      "cupomCodigo" TEXT,
+      "ipHash" TEXT,
+      "expiraEm" TIMESTAMPTZ NOT NULL,
+      "pagoEm" TIMESTAMPTZ,
+      "criadoEm" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      "atualizadoEm" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      CONSTRAINT "LojaPedido_status_chk" CHECK (status IN ('aguardando_pagamento','pago','expirado','cancelado','pago_sem_estoque','reembolsado')),
+      CONSTRAINT "LojaPedido_total_chk" CHECK ("totalCentavos" > 0 AND "descontoCentavos" >= 0 AND "totalCentavos" = "subtotalCentavos" - "descontoCentavos")
+    )
+  `;
+  await sql`CREATE UNIQUE INDEX IF NOT EXISTS "LojaPedido_numero_key" ON "LojaPedido" (numero)`;
+  await sql`CREATE INDEX IF NOT EXISTS "LojaPedido_status_idx" ON "LojaPedido" (status, "criadoEm" DESC)`;
+  await sql`CREATE INDEX IF NOT EXISTS "LojaPedido_ip_idx" ON "LojaPedido" ("ipHash", "criadoEm" DESC)`;
+
+  // Item com SNAPSHOT de nome, SKU e preço (a variação pode mudar depois).
+  await sql`
+    CREATE TABLE IF NOT EXISTS "LojaPedidoItem" (
+      id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+      "pedidoId" TEXT NOT NULL REFERENCES "LojaPedido"(id),
+      "variacaoId" TEXT NOT NULL REFERENCES "LojaVariacao"(id),
+      "reservaId" TEXT,
+      sku TEXT NOT NULL,
+      nome TEXT NOT NULL,
+      rotulo TEXT NOT NULL,
+      "precoCentavos" INT NOT NULL,
+      qtd INT NOT NULL,
+      CONSTRAINT "LojaPedidoItem_qtd_chk" CHECK (qtd > 0 AND "precoCentavos" > 0)
+    )
+  `;
+  await sql`CREATE INDEX IF NOT EXISTS "LojaPedidoItem_pedido_idx" ON "LojaPedidoItem" ("pedidoId")`;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS "LojaPagamento" (
+      id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+      "pedidoId" TEXT NOT NULL REFERENCES "LojaPedido"(id),
+      metodo TEXT NOT NULL DEFAULT 'pix',
+      provedor TEXT NOT NULL DEFAULT 'sicoob',
+      txid TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'criando',
+      "valorCentavos" INT NOT NULL,
+      "pixCopiaECola" TEXT,
+      "locId" TEXT,
+      "endToEndId" TEXT,
+      "valorPagoCentavos" INT,
+      "pagoEm" TIMESTAMPTZ,
+      "ultimaConsultaEm" TIMESTAMPTZ,
+      "criadoEm" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      CONSTRAINT "LojaPagamento_status_chk" CHECK (status IN ('criando','pendente','pago','expirado','cancelado','falhou'))
+    )
+  `;
+  await sql`CREATE UNIQUE INDEX IF NOT EXISTS "LojaPagamento_txid_key" ON "LojaPagamento" (txid)`;
+  await sql`CREATE UNIQUE INDEX IF NOT EXISTS "LojaPagamento_e2e_key" ON "LojaPagamento" ("endToEndId") WHERE "endToEndId" IS NOT NULL`;
+  await sql`CREATE INDEX IF NOT EXISTS "LojaPagamento_pedido_idx" ON "LojaPagamento" ("pedidoId")`;
+
+  // Evento bruto do webhook, guardado ANTES de processar. chaveEvento única = idempotência.
+  await sql`
+    CREATE TABLE IF NOT EXISTS "LojaWebhookEvento" (
+      id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+      provedor TEXT NOT NULL,
+      "chaveEvento" TEXT NOT NULL,
+      corpo JSONB NOT NULL,
+      processado BOOLEAN NOT NULL DEFAULT false,
+      resultado TEXT,
+      "criadoEm" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      "processadoEm" TIMESTAMPTZ
+    )
+  `;
+  await sql`CREATE UNIQUE INDEX IF NOT EXISTS "LojaWebhookEvento_chave_key" ON "LojaWebhookEvento" (provedor, "chaveEvento")`;
+
   // SKU não diferencia maiúscula de minúscula ("ABC-1" e "abc-1" são o mesmo código).
   await sql`CREATE UNIQUE INDEX IF NOT EXISTS "LojaVariacao_sku_lower_key" ON "LojaVariacao" (lower(sku))`;
 
@@ -155,7 +244,7 @@ export async function ensureLojaTables(sql: Sql) {
   }
 
   // Mesma regra do alerta de segurança de 03/10 (RLS): tabelas novas já nascem fechadas.
-  const tabelas = ["LojaProduto", "LojaVariacao", "LojaEstoqueSaldo", "LojaEstoqueMov", "LojaReserva", "LojaAuditoria"];
+  const tabelas = ["LojaProduto", "LojaVariacao", "LojaEstoqueSaldo", "LojaEstoqueMov", "LojaReserva", "LojaAuditoria", "LojaConfig", "LojaPedido", "LojaPedidoItem", "LojaPagamento", "LojaWebhookEvento"];
   const comRls = new Set((await sql`SELECT relname FROM pg_class WHERE relrowsecurity AND relname = ANY(${tabelas})`).map((r: any) => r.relname as string));
   for (const t of tabelas) {
     if (!comRls.has(t)) await sql.unsafe(`ALTER TABLE "${t}" ENABLE ROW LEVEL SECURITY`);
@@ -163,7 +252,7 @@ export async function ensureLojaTables(sql: Sql) {
   // A API pública do Supabase (anon/authenticated) não deve tocar nestas tabelas.
   const [papeis] = await sql`SELECT COUNT(*)::int AS n FROM pg_roles WHERE rolname IN ('anon','authenticated')`;
   if (papeis.n === 2) {
-    const [priv] = await sql`SELECT has_table_privilege('anon', '"LojaProduto"', 'SELECT') AS anon`;
+    const [priv] = await sql`SELECT COALESCE(bool_or(has_table_privilege('anon', format('public.%I', t), 'SELECT')), false) AS anon FROM unnest(${tabelas}::text[]) AS t`;
     if (priv.anon) {
       for (const t of tabelas) await sql.unsafe(`REVOKE ALL ON "${t}" FROM anon, authenticated`);
     }

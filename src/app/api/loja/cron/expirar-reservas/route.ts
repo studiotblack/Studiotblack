@@ -3,6 +3,8 @@ import { timingSafeEqual } from "node:crypto";
 import { getDb } from "@/lib/financeiro-db";
 import { ensureLojaTables } from "@/lib/loja/loja-db";
 import { expirarVencidas } from "@/lib/loja/estoque";
+import { reconciliarPedidos } from "@/lib/loja/pedidos";
+import { gatewaySicoob } from "@/lib/loja/pix";
 
 // Cron: devolve ao estoque as reservas vencidas (o disponível já ignora as vencidas; isto mantém o
 // saldo em cache e o livro-razão em dia). Autentica por CRON_SECRET (comparação em tempo constante).
@@ -24,7 +26,10 @@ export async function GET(request: NextRequest) {
   try {
     await ensureLojaTables(sql);
     const liberadas = await expirarVencidas(sql);
-    return NextResponse.json({ liberadas });
+    // também confirma Pix pagos que o webhook perdeu e expira pedidos vencidos
+    let pedidos: unknown = null;
+    try { pedidos = await reconciliarPedidos(sql, gatewaySicoob(sql)); } catch (e) { console.error("[loja/cron] reconciliar:", (e as Error)?.message ?? ""); }
+    return NextResponse.json({ liberadas, pedidos });
   } catch (e) {
     console.error("[loja/cron/expirar-reservas]", (e as any)?.code ?? "", (e as Error)?.message ?? "");
     return NextResponse.json({ error: "Erro interno" }, { status: 500 });

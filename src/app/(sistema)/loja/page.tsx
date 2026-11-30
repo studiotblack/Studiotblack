@@ -14,7 +14,23 @@ interface Produto { id: string; slug: string; nome: string; descricao: string | 
 interface Movimento { id: string; tipo: string; deltaFisico: number; deltaReservado: number; motivo: string | null; ator: string | null; criadoEm: string; sku: string; rotulo: string; produtoNome: string }
 interface EventoAuditoria { id: string; entidade: string; acao: string; ator: string | null; criadoEm: string; antes: unknown; depois: unknown }
 
-type Aba = "produtos" | "movimentos" | "auditoria";
+interface PedidoItem { sku: string; nome: string; rotulo: string; qtd: number; precoCentavos: number }
+interface Pedido {
+  id: string; numero: number; status: string; clienteNome: string; clienteEmail: string; clienteTelefone: string; clienteCpfFinal: string;
+  observacao: string | null; totalCentavos: number; criadoEm: string; pagoEm: string | null; pagamentoStatus: string | null; txid: string | null; itens: PedidoItem[];
+}
+interface ConfigPix { credenciais: boolean; chavePix: string | null; webhookSecretConfigurado: boolean }
+
+type Aba = "produtos" | "pedidos" | "movimentos" | "auditoria";
+
+const STATUS_PEDIDO: Record<string, { label: string; badge: string }> = {
+  aguardando_pagamento: { label: "Aguardando Pix", badge: "badge-warning" },
+  pago: { label: "Pago", badge: "badge-success" },
+  pago_sem_estoque: { label: "Pago sem estoque — agir!", badge: "badge-danger" },
+  expirado: { label: "Expirado", badge: "badge-info" },
+  cancelado: { label: "Cancelado", badge: "badge-info" },
+  reembolsado: { label: "Reembolsado", badge: "badge-info" },
+};
 
 const brl = (centavos: number) => (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const dataHora = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
@@ -41,6 +57,10 @@ export default function LojaPage() {
   const [produtos, setProdutos] = useState<Produto[]>([]);
   const [movimentos, setMovimentos] = useState<Movimento[]>([]);
   const [eventos, setEventos] = useState<EventoAuditoria[]>([]);
+  const [pedidos, setPedidos] = useState<Pedido[]>([]);
+  const [config, setConfig] = useState<ConfigPix | null>(null);
+  const [chaveInput, setChaveInput] = useState("");
+  const [reembolsar, setReembolsar] = useState<Pedido | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
   const [msg, setMsg] = useState("");
@@ -53,12 +73,14 @@ export default function LojaPage() {
   const carregar = useCallback(async () => {
     setCarregando(true);
     try {
-      const [p, m, a] = await Promise.all([
+      const [p, m, a, pe, cf] = await Promise.all([
         api<{ produtos: Produto[] }>("/api/loja/admin/produtos"),
         api<{ movimentos: Movimento[] }>("/api/loja/admin/movimentos?limite=100"),
         api<{ eventos: EventoAuditoria[] }>("/api/loja/admin/auditoria?limite=100"),
+        api<{ pedidos: Pedido[] }>("/api/loja/admin/pedidos?status=todos"),
+        api<ConfigPix>("/api/loja/admin/config"),
       ]);
-      setProdutos(p.produtos); setMovimentos(m.movimentos); setEventos(a.eventos); setErro("");
+      setProdutos(p.produtos); setMovimentos(m.movimentos); setEventos(a.eventos); setPedidos(pe.pedidos); setConfig(cf); setErro("");
     } catch (e: any) {
       setErro(e.message || "Erro ao carregar a loja");
     } finally {
@@ -92,8 +114,23 @@ export default function LojaPage() {
     catch (e: any) { setErro(e.message); }
   };
 
+  const salvarChave = async () => {
+    try { await api("/api/loja/admin/config", "PUT", { chavePix: chaveInput.trim() }); avisar("Chave Pix salva."); setChaveInput(""); carregar(); }
+    catch (e: any) { setErro(e.message); }
+  };
+  const acaoPedido = async (p: Pedido, acao: "conferir" | "cancelar" | "reprocessar", ok: string) => {
+    try {
+      const r = await api<{ ok?: boolean; motivo?: string }>(`/api/loja/admin/pedidos/${p.id}`, "POST", { acao });
+      avisar(acao === "conferir" ? (r.ok ? `Pedido ${p.numero}: pagamento confirmado.` : `Pedido ${p.numero}: Pix ainda não foi pago (${r.motivo ?? "sem retorno"}).`) : ok);
+      carregar();
+    } catch (e: any) { setErro(e.message); }
+  };
+  const pedidosAtencao = pedidos.filter((p) => p.status === "pago_sem_estoque").length;
+  const vendido = pedidos.filter((p) => p.status === "pago").reduce((s, p) => s + p.totalCentavos, 0);
+
   const abas: { id: Aba; label: string; icon: React.ReactNode }[] = [
     { id: "produtos", label: "Produtos e estoque", icon: <Boxes size={14} /> },
+    { id: "pedidos", label: `Vendas no site${pedidosAtencao ? ` (${pedidosAtencao}!)` : ""}`, icon: <Store size={14} /> },
     { id: "movimentos", label: "Movimentos", icon: <ClipboardList size={14} /> },
     { id: "auditoria", label: "Auditoria", icon: <History size={14} /> },
   ];
@@ -187,6 +224,64 @@ export default function LojaPage() {
         </div>
       )}
 
+      {!carregando && aba === "pedidos" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+          <section className="card">
+            <h2 style={{ margin: "0 0 0.5rem", fontSize: "1.05rem", color: "var(--color-cream)" }}>Pagamento por Pix (Sicoob)</h2>
+            <div style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "0.9rem", color: "var(--color-cream-dim)" }}>
+              <div>Credenciais do Sicoob: {config?.credenciais ? <span className="badge badge-success">encontradas</span> : <span className="badge badge-danger">faltam (Cadastros → Contas Bancárias)</span>}</div>
+              <div>Chave Pix das cobranças: {config?.chavePix ? <b style={{ color: "var(--color-cream)" }}>{config.chavePix}</b> : <span className="badge badge-warning">não informada</span>}</div>
+              <div>Segredo do webhook: {config?.webhookSecretConfigurado ? <span className="badge badge-success">configurado</span> : <span className="badge badge-warning">falta LOJA_PIX_WEBHOOK_SECRET na Vercel</span>}</div>
+            </div>
+            <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.75rem", flexWrap: "wrap" }}>
+              <input style={{ ...inp, maxWidth: 320 }} placeholder="Chave Pix (CNPJ, e-mail, celular ou aleatória)" value={chaveInput} onChange={(e) => setChaveInput(e.target.value)} />
+              <button className="btn btn-gold btn-sm" disabled={chaveInput.trim().length < 5} onClick={salvarChave}>Salvar chave</button>
+            </div>
+          </section>
+
+          <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+            <Kpi titulo="Pedidos" valor={pedidos.length} />
+            <Kpi titulo="Aguardando Pix" valor={pedidos.filter((p) => p.status === "aguardando_pagamento").length} />
+            <Kpi titulo="Pagos" valor={pedidos.filter((p) => p.status === "pago").length} />
+            <Kpi titulo="Pagos sem estoque" valor={pedidosAtencao} alerta={pedidosAtencao > 0} />
+          </div>
+          <div style={{ color: "var(--color-muted)", fontSize: "0.85rem" }}>Total vendido (pagos): <b style={{ color: "var(--color-gold)" }}>{brl(vendido)}</b></div>
+
+          {pedidos.length === 0 && <section className="card" style={{ color: "var(--color-muted)" }}>Nenhum pedido ainda. Eles aparecem aqui quando a loja pública receber compras.</section>}
+          {pedidos.map((p) => {
+            const st = STATUS_PEDIDO[p.status] ?? { label: p.status, badge: "badge-info" };
+            return (
+              <section key={p.id} className="card">
+                <div style={{ display: "flex", gap: "0.6rem", alignItems: "center", flexWrap: "wrap" }}>
+                  <b style={{ color: "var(--color-cream)" }}>Pedido {p.numero}</b>
+                  <span className={`badge ${st.badge}`}>{st.label}</span>
+                  <span style={{ color: "var(--color-muted)", fontSize: "0.8rem", flex: 1 }}>{dataHora(p.criadoEm)}</span>
+                  <b style={{ color: "var(--color-gold)" }}>{brl(p.totalCentavos)}</b>
+                </div>
+                <div style={{ color: "var(--color-cream-dim)", fontSize: "0.9rem", margin: "0.4rem 0" }}>
+                  {p.clienteNome} · {p.clienteTelefone} · {p.clienteEmail} · CPF final {p.clienteCpfFinal}
+                  {p.observacao && <div style={{ color: "var(--color-muted)" }}>Obs.: {p.observacao}</div>}
+                </div>
+                <div style={{ fontSize: "0.9rem", color: "var(--color-cream)" }}>
+                  {p.itens.map((i, k) => <div key={k}>{i.qtd}× {i.nome} · {i.rotulo} <span style={{ color: "var(--color-muted)" }}>({i.sku}, {brl(i.precoCentavos)})</span></div>)}
+                </div>
+                {p.status === "pago_sem_estoque" && (
+                  <div style={{ marginTop: "0.5rem", color: "var(--color-warning)", fontSize: "0.85rem" }}>
+                    O cliente pagou mas não havia estoque. Combine a entrega pelo WhatsApp ({p.clienteTelefone}) ou reembolse.
+                  </div>
+                )}
+                <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.6rem", flexWrap: "wrap" }}>
+                  {p.status === "pago_sem_estoque" && <button className="btn btn-gold btn-sm" onClick={() => acaoPedido(p, "reprocessar", `Pedido ${p.numero} reprocessado.`)}>Já repus o estoque: reprocessar</button>}
+                  {p.status === "aguardando_pagamento" && <button className="btn btn-ghost btn-sm" onClick={() => acaoPedido(p, "conferir", "")}><RefreshCw size={13} /> Conferir pagamento</button>}
+                  {p.status === "aguardando_pagamento" && <button className="btn btn-ghost btn-sm" onClick={() => acaoPedido(p, "cancelar", `Pedido ${p.numero} cancelado.`)}>Cancelar</button>}
+                  {(p.status === "pago" || p.status === "pago_sem_estoque") && <button className="btn btn-ghost btn-sm" onClick={() => setReembolsar(p)}>Marcar como reembolsado</button>}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      )}
+
       {!carregando && aba === "movimentos" && (
         <section className="card">
           <h2 style={{ margin: "0 0 0.75rem", fontSize: "1.05rem", color: "var(--color-cream)" }}>Livro de movimentações do estoque</h2>
@@ -221,10 +316,42 @@ export default function LojaPage() {
         </section>
       )}
 
+      {reembolsar && <ModalReembolso pedido={reembolsar} onClose={() => setReembolsar(null)} onSaved={(t) => { setReembolsar(null); avisar(t); carregar(); }} />}
       {modalProduto && <ModalProduto produto={modalProduto === "novo" ? null : modalProduto} onClose={() => setModalProduto(null)} onSaved={(t) => { setModalProduto(null); avisar(t); carregar(); }} />}
       {modalVariacao && <ModalVariacao dados={modalVariacao} onClose={() => setModalVariacao(null)} onSaved={(t) => { setModalVariacao(null); avisar(t); carregar(); }} />}
       {modalEstoque && <ModalEstoque dados={modalEstoque} onClose={() => setModalEstoque(null)} onSaved={(t) => { setModalEstoque(null); avisar(t); carregar(); }} />}
     </div>
+  );
+}
+
+function ModalReembolso({ pedido, onClose, onSaved }: { pedido: Pedido; onClose: () => void; onSaved: (t: string) => void }) {
+  const [motivo, setMotivo] = useState("");
+  const [devolver, setDevolver] = useState<"" | "sim" | "nao">("");
+  const [erro, setErro] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  const enviar = async (e: React.FormEvent) => {
+    e.preventDefault(); setErro(""); setSalvando(true);
+    if (devolver === "") { setErro("Diga se o produto voltou para o estoque."); setSalvando(false); return; }
+    try { await api(`/api/loja/admin/pedidos/${pedido.id}`, "POST", { acao: "reembolsado", motivo, devolverEstoque: devolver === "sim" }); onSaved(`Pedido ${pedido.numero} marcado como reembolsado.`); }
+    catch (e: any) { setErro(e.message); } finally { setSalvando(false); }
+  };
+  return (
+    <Modal titulo={`Reembolso · pedido ${pedido.numero}`} onClose={onClose}>
+      <div style={{ color: "var(--color-cream-dim)", fontSize: "0.9rem", marginBottom: "0.75rem" }}>
+        Isto só <b>registra</b> que {brl(pedido.totalCentavos)} foi devolvido a {pedido.clienteNome}. A devolução do Pix em si é feita no app do banco.
+      </div>
+      <form onSubmit={enviar} style={{ display: "flex", flexDirection: "column", gap: "0.7rem" }}>
+        <Campo rotulo="O produto voltou para a prateleira?" dica="Se sim, o estoque é devolvido automaticamente (só o que foi vendido neste pedido).">
+          <select style={inp} value={devolver} required onChange={(e) => setDevolver(e.target.value as "" | "sim" | "nao")}>
+            <option value="">Escolha…</option>
+            <option value="sim">Sim, devolver ao estoque</option>
+            <option value="nao">Não (quebrou, não foi entregue, etc.)</option>
+          </select>
+        </Campo>
+        <Campo rotulo="Motivo / como foi devolvido"><input style={inp} value={motivo} maxLength={300} required onChange={(e) => setMotivo(e.target.value)} /></Campo>
+        <Rodape erro={erro} salvando={salvando} onClose={onClose} rotulo="Registrar reembolso" />
+      </form>
+    </Modal>
   );
 }
 

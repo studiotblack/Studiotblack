@@ -352,6 +352,33 @@ da recepção chegou a ter 2 meses em setembro) — explicar isso ao comparar me
   7 dias sem revogação), limite de tentativas no login, remover o login de dev com senha fixa em produção,
   `SESSION_SECRET` dedicado, checagem de `Origin` nas escritas, limite de reservas por IP na loja pública.
 
+## Módulo Loja — fase 2: pedido + Pix Sicoob (30/11/2026; checkout AINDA NÃO ligado ao público)
+
+- Vitrine pública vai em **`/comprar`** (mesmo domínio; `/loja` é o admin). Aba "Vendas no site" no admin.
+- Fluxo (`src/lib/loja/pedidos.ts`): checkout valida → grava pedido+itens+pagamento `criando` numa transação
+  (limites por IP e teto de abertos conferidos ali dentro, sob `pg_advisory_xact_lock`) → reserva estoque (20 min)
+  → cria a cobrança Pix (15 min) → `pendente`. Falha em qualquer passo cancela o pedido e devolve a reserva.
+  Preço SEMPRE do banco; item guarda snapshot de nome/SKU/preço. CPF cifrado (AES-GCM, AAD = id do pedido).
+- **Pagamento só é confirmado re-consultando o Sicoob** (`confirmarPagamentoPorTxid`): webhook forjado/duplicado não
+  paga pedido. Webhook: `/api/loja/webhooks/sicoob-pix?key=LOJA_PIX_WEBHOOK_SECRET` (sem a variável, recusa tudo).
+  Evento bruto gravado antes de processar (`LojaWebhookEvento`, chave única). O polling da página de status e o
+  cron também confirmam/expiram — o webhook não é a única via.
+- Pagamento tardio (pedido expirado/cancelado): reserva de novo e baixa; sem estoque → `pago_sem_estoque` (aparece em
+  destaque no admin; ação "reprocessar" após repor estoque, ou "reembolsado"). Reembolso EXIGE decidir se devolve ao
+  estoque (devolve só o vendido do pedido, pelo livro-razão). O reembolso do Pix em si é feito no app do banco.
+- Rotas públicas liberadas no middleware por lista EXATA (`/comprar`, `/api/loja/publico/checkout`,
+  `/api/loja/publico/pedido/<n>`, `/api/loja/webhooks/sicoob-pix`); o resto de `/api/loja/**` exige sessão/CRON_SECRET.
+- **Falta configurar na Vercel antes de ligar:** `LOJA_PIX_WEBHOOK_SECRET`, `LOJA_DADOS_KEY` (obrigatória em
+  produção: sem ela o checkout falha fechado), `CRON_SECRET` (já existe). Chave Pix: campo na aba "Vendas no site".
+  Registrar o webhook no Sicoob (PUT /pix/api/v2/webhook/{chave}) só com ok do dono. Fazer 1 compra real de baixo
+  valor + reembolso antes de abrir ao público.
+- Pendências conhecidas: cron é diário (Vercel Hobby) — pedido vencido é expirado também na abertura da página de
+  status; devoluções de Pix (`devolucoes[]`) não são lidas; pedido cancelado pelo admin e pago depois volta a `pago`;
+  CAPTCHA no checkout; mensagens de erro públicas ainda genéricas só em parte; fase 6 = integrar ao financeiro
+  (receita "Vendas Produtos – Loja Online", NÃO cair na regra de "Venda de Serviços"; taxa MP é despesa à parte).
+- Cliente Pix: `src/lib/bank/sicoob-pix-client.ts` (valida o certificado do servidor, ao contrário do cliente de extrato
+  que usa `rejectUnauthorized:false`; token em cache em memória).
+
 ## Site do studio e apresentação (outros entregáveis)
 
 - **Site NO AR (desde 13/10/2026):** `https://www.studiotblack.com.br`. O trabalho

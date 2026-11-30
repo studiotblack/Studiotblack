@@ -7,7 +7,42 @@ export class ErroValidacao extends Error {
   }
 }
 
-const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+// Erro com status HTTP próprio (429 limite, 502 provedor, 503 loja não configurada...).
+export class ErroHttp extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+    this.name = "ErroHttp";
+  }
+}
+
+export function cpf(v: unknown): string {
+  const d = typeof v === "string" ? v.replace(/\D/g, "") : "";
+  const digito = (base: string, peso: number) => {
+    let s = 0;
+    for (const c of base) s += Number(c) * peso--;
+    const r = (s * 10) % 11;
+    return r === 10 ? 0 : r;
+  };
+  if (d.length !== 11 || /^(\d)\1{10}$/.test(d) || digito(d.slice(0, 9), 10) !== Number(d[9]) || digito(d.slice(0, 10), 11) !== Number(d[10])) {
+    throw new ErroValidacao("cpf", "CPF inválido.");
+  }
+  return d;
+}
+
+export function email(v: unknown): string {
+  const e = texto(v, "e-mail", 5, 120).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) throw new ErroValidacao("email", "E-mail inválido.");
+  return e;
+}
+
+export function telefone(v: unknown): string {
+  const d = typeof v === "string" ? v.replace(/\D/g, "") : "";
+  const local = d.startsWith("55") && d.length >= 12 ? d.slice(2) : d;
+  if (local.length < 10 || local.length > 11) throw new ErroValidacao("telefone", "Telefone inválido (use DDD + número).");
+  return local;
+}
+
+const SLUG =/^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SKU = /^[A-Za-z0-9._-]{2,40}$/;
 
 // Postgres recusa NUL e surrogate solto (vira 500). Barramos aqui para responder 422.
