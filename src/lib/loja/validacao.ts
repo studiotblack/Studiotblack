@@ -67,6 +67,7 @@ export function textoOpcional(v: unknown, campo: string, max: number): string | 
 export function slug(v: unknown): string {
   const s = texto(v, "slug", 3, 80).toLowerCase();
   if (!SLUG.test(s)) throw new ErroValidacao("slug", "slug: use letras minúsculas, números e hífens (ex.: ativador-de-cachos).");
+  if (s === "pedido") throw new ErroValidacao("slug", "slug: este nome é reservado.");
   return s;
 }
 

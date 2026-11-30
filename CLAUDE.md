@@ -379,6 +379,19 @@ da recepção chegou a ter 2 meses em setembro) — explicar isso ao comparar me
 - Cliente Pix: `src/lib/bank/sicoob-pix-client.ts` (valida o certificado do servidor, ao contrário do cliente de extrato
   que usa `rejectUnauthorized:false`; token em cache em memória).
 
+## Módulo Loja — fase 3: vitrine pública `/comprar` (30/11/2026)
+
+- Páginas: `/comprar` (lista; produto único redireciona), `/comprar/[slug]` (produto + checkout, `ProdutoView.tsx`),
+  `/comprar/pedido/[numero]` (QR Pix + copia e cola, contador, consulta a cada 4 s só enquanto aguarda). O token do
+  pedido vai em `#t=` (fragmento, não chega ao servidor), é guardado em `localStorage` e removido da barra de endereço.
+- Leitura pública em `src/lib/loja/vitrine.ts`: só produto `ativo`/variação ativa; NUNCA expõe custo, SKU nem estoque
+  exato (só disponível, "poucas" e máximo 10 por compra). Estilo editorial escuro escopado em `.lp` (`comprar.css`).
+- `noindex` ligado no layout enquanto a loja não é divulgada — TROCAR ao lançar. Slug `pedido` é reservado.
+- `NEXT_PUBLIC_LOJA_WHATSAPP` (opcional, só dígitos com DDI) liga o botão "Falar no WhatsApp"; sem ela o botão some.
+- **Cuidado ao testar localmente:** o `.env` local aponta para o banco de PRODUÇÃO. Produto `ativo` criado para teste
+  aparece na loja real; use gateway simulado (nunca o Sicoob) e apague tudo depois (o livro-razão exige desligar o trigger).
+- Falta: produto real (nome, preço, fotos), 1 compra real de baixo valor + reembolso, tirar o `noindex`, link no site.
+
 ## Site do studio e apresentação (outros entregáveis)
 
 - **Site NO AR (desde 13/10/2026):** `https://www.studiotblack.com.br`. O trabalho
