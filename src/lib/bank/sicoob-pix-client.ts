@@ -42,10 +42,11 @@ export class SicoobPixClient {
     });
   }
 
-  async getToken(): Promise<string> {
-    const em = tokens.get(this.clientId);
+  async getToken(scope = "cob.write cob.read pix.read"): Promise<string> {
+    const cacheKey = `${this.clientId}|${scope}`;
+    const em = tokens.get(cacheKey);
     if (em && em.expira > Date.now()) return em.token;
-    const body = qs.stringify({ grant_type: "client_credentials", client_id: this.clientId, scope: "cob.write cob.read pix.read" });
+    const body = qs.stringify({ grant_type: "client_credentials", client_id: this.clientId, scope });
     const r = await this.request(
       { hostname: "auth.sicoob.com.br", path: "/auth/realms/cooperado/protocol/openid-connect/token", method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "Content-Length": Buffer.byteLength(body) } },
       body,
@@ -53,7 +54,7 @@ export class SicoobPixClient {
     if (!r?.access_token) throw new Error("Sicoob: token ausente");
     // cache em memória até 30 s antes de vencer (menos chamadas ao Sicoob, menos risco de limite)
     const dur = Number(r.expires_in);
-    tokens.set(this.clientId, { token: r.access_token as string, expira: Date.now() + (Number.isFinite(dur) && dur > 60 ? dur - 30 : 0) * 1000 });
+    tokens.set(cacheKey, { token: r.access_token as string, expira: Date.now() + (Number.isFinite(dur) && dur > 60 ? dur - 30 : 0) * 1000 });
     return r.access_token as string;
   }
 
@@ -73,6 +74,21 @@ export class SicoobPixClient {
     });
     return this.request(
       { hostname: "api.sicoob.com.br", path: `/pix/api/v2/cob/${txid}`, method: "PUT", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) } },
+      body,
+    );
+  }
+
+  /** Webhook cadastrado para a chave Pix (uma chave tem UM webhook só). */
+  async consultarWebhook(chave: string): Promise<any> {
+    const token = await this.getToken("webhook.read");
+    return this.request({ hostname: "api.sicoob.com.br", path: `/pix/api/v2/webhook/${encodeURIComponent(chave)}`, method: "GET", headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });
+  }
+
+  async registrarWebhook(chave: string, webhookUrl: string): Promise<any> {
+    const token = await this.getToken("webhook.write");
+    const body = JSON.stringify({ webhookUrl });
+    return this.request(
+      { hostname: "api.sicoob.com.br", path: `/pix/api/v2/webhook/${encodeURIComponent(chave)}`, method: "PUT", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) } },
       body,
     );
   }
