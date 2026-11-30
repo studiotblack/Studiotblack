@@ -5,7 +5,7 @@ import QRCode from "qrcode";
 import { brl } from "@/lib/loja/formato";
 
 interface Pedido {
-  numero: number; status: string; totalCentavos: number; pagoEm: string | null; expiraEm: string; pixCopiaECola: string | null;
+  numero: number; status: string; totalCentavos: number; pagoEm: string | null; expiraEm: string; pixCopiaECola: string | null; whatsapp: string | null;
   itens: { nome: string; rotulo: string; qtd: number; precoCentavos: number }[];
 }
 
@@ -86,8 +86,9 @@ export default function PedidoPage({ params }: { params: Promise<{ numero: strin
   const mm = String(Math.floor(restante / 60)).padStart(2, "0");
   const ss = String(restante % 60).padStart(2, "0");
   const pago = pedido.status === "pago" || pedido.status === "pago_sem_estoque";
-  const contato = WHATSAPP ? (
-    <p><a className="lp-btn-sec" href={`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(`Olá! Meu pedido é o nº ${pedido.numero}.`)}`}>Falar no WhatsApp</a></p>
+  const zap = (pedido.whatsapp ?? WHATSAPP).replace(/\D/g, "");
+  const contato = zap ? (
+    <p><a className="lp-btn-sec" href={`https://wa.me/${zap}?text=${encodeURIComponent(`Olá! Meu pedido é o nº ${pedido.numero}.`)}`}>Falar no WhatsApp</a></p>
   ) : null;
 
   return (

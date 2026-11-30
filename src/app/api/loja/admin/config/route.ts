@@ -24,11 +24,15 @@ export async function PUT(request: NextRequest) {
   if (auth instanceof NextResponse) return auth;
   try {
     const body = await lerJson(request);
-    const chave = texto(body.chavePix, "chave Pix", 5, 77);
-    if (/\s/.test(chave)) return NextResponse.json({ error: "A chave Pix não pode ter espaços." }, { status: 422 });
+    if (body.chavePix === undefined && body.whatsapp === undefined) return NextResponse.json({ error: "Nada para atualizar." }, { status: 422 });
+    const chave = body.chavePix === undefined ? null : texto(body.chavePix, "chave Pix", 5, 77);
+    if (chave && /\s/.test(chave)) return NextResponse.json({ error: "A chave Pix não pode ter espaços." }, { status: 422 });
+    const zap = body.whatsapp === undefined ? null : String(body.whatsapp).replace(/\D/g, "");
+    if (zap !== null && !/^55\d{10,11}$/.test(zap)) return NextResponse.json({ error: "WhatsApp: use DDI 55 + DDD + número." }, { status: 422 });
     await comLoja(async (sql) => {
-      await gravarConfig(sql, "chavePix", chave);
-      await auditar(sql, { entidade: "config", acao: "chavePix", ator: auth.ator.ator, ip: auth.ator.ip });
+      if (chave) await gravarConfig(sql, "chavePix", chave);
+      if (zap) await gravarConfig(sql, "whatsapp", zap);
+      await auditar(sql, { entidade: "config", acao: chave && zap ? "chavePix+whatsapp" : chave ? "chavePix" : "whatsapp", ator: auth.ator.ator, ip: auth.ator.ip });
     });
     return NextResponse.json({ ok: true });
   } catch (e) {

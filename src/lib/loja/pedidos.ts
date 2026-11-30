@@ -3,6 +3,7 @@ import type { Sql } from "@/lib/financeiro-db";
 import { auditar } from "@/lib/loja/loja-db";
 import { consumirReserva, EstoqueError, liberarReserva, registrarDevolucao, reservar } from "@/lib/loja/estoque";
 import type { Ator } from "@/lib/loja/estoque";
+import { lerConfig } from "@/lib/loja/pix";
 import type { GatewayPix } from "@/lib/loja/pix";
 import { cifrar, sha256 } from "@/lib/loja/dados-pessoais";
 import * as v from "@/lib/loja/validacao";
@@ -323,6 +324,7 @@ export async function obterPedidoPublico(sql: Sql, gw: GatewayPix, numero: unkno
     pagoEm: atual.pagoEm as Date | null,
     expiraEm: atual.expiraEm as Date,
     pixCopiaECola: atual.status === "aguardando_pagamento" ? (g2?.pixCopiaECola ?? null) : null,
+    whatsapp: await lerConfig(sql, "whatsapp"), // contato da loja (editável sem novo deploy)
   };
 }
 
