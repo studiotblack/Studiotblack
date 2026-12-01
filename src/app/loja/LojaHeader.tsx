@@ -16,8 +16,8 @@ export default function LojaHeader() {
   }, [aberto]);
 
   const logo = (
-    <a href="/comprar" className="lp-logo" aria-label="Studio T Black: loja">
-      <img src="/vitrine/logo-tblack.png" alt="Studio T Black" width={36} height={48} />
+    <a href="/loja" className="lp-logo" aria-label="Studio T Black: loja">
+      <img src="/loja/img/logo-tblack.png" alt="Studio T Black" width={36} height={48} />
       <span className="lp-logo-nome">Studio T Black</span>
     </a>
   );
@@ -29,8 +29,8 @@ export default function LojaHeader() {
           {logo}
           <nav className="lp-nav" aria-label="Navegação principal">
             {MENU_SITE.map((l) => <a key={l.label} href={l.href}>{l.label}</a>)}
-            <a href="/comprar" className="lp-nav-ativo" aria-current="page">Loja</a>
-            <a href="/comprar/pedidos">Meus pedidos</a>
+            <a href="/loja" className="lp-nav-ativo" aria-current="page">Loja</a>
+            <a href="/loja/pedidos">Meus pedidos</a>
           </nav>
           <a className="lp-agendar" href={STUDIO.agendamentoUrl} target="_blank" rel="noopener noreferrer">AGENDAR</a>
           <button type="button" className="lp-menu-btn" aria-label="Abrir menu" aria-expanded={aberto} aria-controls="lp-menu-mobile" onClick={() => setAberto(true)}>
@@ -46,8 +46,8 @@ export default function LojaHeader() {
           </button>
           <nav aria-label="Menu mobile">
             {MENU_SITE.map((l) => <a key={l.label} href={l.href} onClick={() => setAberto(false)}>{l.label}</a>)}
-            <a href="/comprar" onClick={() => setAberto(false)} className="lp-nav-ativo">Loja</a>
-            <a href="/comprar/pedidos" onClick={() => setAberto(false)}>Meus pedidos</a>
+            <a href="/loja" onClick={() => setAberto(false)} className="lp-nav-ativo">Loja</a>
+            <a href="/loja/pedidos" onClick={() => setAberto(false)}>Meus pedidos</a>
             <a className="lp-agendar lp-agendar-grande" href={STUDIO.agendamentoUrl} target="_blank" rel="noopener noreferrer">AGENDAR</a>
           </nav>
         </div>

@@ -29,7 +29,7 @@ export default async function LojaHome() {
         <p>Escolhidos pelo time do Studio T Black. Pague com Pix e combine a retirada ou entrega pelo WhatsApp.</p>
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
           <a href="#produtos" className="lp-btn lp-btn-auto">Ver produtos</a>
-          <Link href="/comprar/pedidos" className="lp-btn-sec">Acompanhar meu pedido</Link>
+          <Link href="/loja/pedidos" className="lp-btn-sec">Acompanhar meu pedido</Link>
         </div>
       </section>
 
@@ -43,7 +43,7 @@ export default async function LojaHome() {
               const menor = Math.min(...p.variacoes.map((v) => v.precoCentavos));
               const esgotado = p.variacoes.every((v) => !v.disponivel);
               return (
-                <Link key={p.slug} href={`/comprar/${p.slug}`} className="lp-cartao">
+                <Link key={p.slug} href={`/loja/${p.slug}`} className="lp-cartao">
                   <div className="lp-foto">
                     {p.imagens[0] ? <img src={p.imagens[0]} alt={p.nome} /> : <span className="lp-foto-vazia" aria-hidden="true">{p.nome.charAt(0)}</span>}
                   </div>

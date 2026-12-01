@@ -80,7 +80,7 @@ export default function PedidoPage({ params }: { params: Promise<{ numero: strin
     try { await navigator.clipboard.writeText(pedido.pixCopiaECola); setCopiado(true); setTimeout(() => setCopiado(false), 2500); } catch { /* o texto está visível para copiar à mão */ }
   };
 
-  if (erro) return <div className="lp-pedido"><div className="lp-selo fim">Pedido</div><p className="lp-suave">{erro}</p><a className="lp-btn-sec" href="/comprar">Voltar à loja</a></div>;
+  if (erro) return <div className="lp-pedido"><div className="lp-selo fim">Pedido</div><p className="lp-suave">{erro}</p><a className="lp-btn-sec" href="/loja">Voltar à loja</a></div>;
   if (!pedido) return <div className="lp-vazio">Carregando seu pedido...</div>;
 
   const mm = String(Math.floor(restante / 60)).padStart(2, "0");
@@ -122,8 +122,8 @@ export default function PedidoPage({ params }: { params: Promise<{ numero: strin
         </>
       )}
 
-      {pedido.status === "expirado" && (<><div className="lp-selo fim">Pix expirado</div><h1>O tempo acabou</h1><p className="lp-suave">Este pedido não foi pago a tempo e foi encerrado. Se você chegou a pagar, fale com a gente.</p>{contato}<p><a className="lp-btn-sec" href="/comprar">Fazer novo pedido</a></p></>)}
-      {pedido.status === "cancelado" && (<><div className="lp-selo fim">Cancelado</div><h1>Pedido cancelado</h1>{contato}<p><a className="lp-btn-sec" href="/comprar">Voltar à loja</a></p></>)}
+      {pedido.status === "expirado" && (<><div className="lp-selo fim">Pix expirado</div><h1>O tempo acabou</h1><p className="lp-suave">Este pedido não foi pago a tempo e foi encerrado. Se você chegou a pagar, fale com a gente.</p>{contato}<p><a className="lp-btn-sec" href="/loja">Fazer novo pedido</a></p></>)}
+      {pedido.status === "cancelado" && (<><div className="lp-selo fim">Cancelado</div><h1>Pedido cancelado</h1>{contato}<p><a className="lp-btn-sec" href="/loja">Voltar à loja</a></p></>)}
       {pedido.status === "reembolsado" && (<><div className="lp-selo fim">Reembolsado</div><h1>Pedido reembolsado</h1><p className="lp-suave">O valor foi devolvido. Qualquer dúvida, fale com a gente.</p>{contato}</>)}
 
       <div className="lp-itens">

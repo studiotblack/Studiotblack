@@ -42,7 +42,7 @@ export default function ProdutoView({ produto }: { produto: ProdutoPublico }) {
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(j.error || "Não foi possível finalizar o pedido. Tente de novo."); setEnviando(false); return; }
       try { localStorage.setItem(`loja:pedido:${j.numero}`, j.token); } catch { /* sem armazenamento: o token vai no endereço */ }
-      window.location.href = `/comprar/pedido/${j.numero}#t=${encodeURIComponent(j.token)}`;
+      window.location.href = `/loja/pedido/${j.numero}#t=${encodeURIComponent(j.token)}`;
     } catch {
       setErro("Sem conexão. Verifique a internet e tente de novo.");
       setEnviando(false);

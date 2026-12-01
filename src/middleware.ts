@@ -14,10 +14,10 @@ export async function middleware(request: NextRequest) {
   const isChecklistPublico =
     pathname.startsWith("/compras/lista/") || pathname.startsWith("/api/compras/publico/");
 
-  // Loja pública: vitrine (/comprar), checkout/status do pedido (token próprio) e webhook do Sicoob (segredo na URL
+  // Loja pública: vitrine (/loja), checkout/status do pedido (token próprio) e webhook do Sicoob (segredo na URL
   // + re-consulta ao banco). O resto de /api/loja/ (admin, cron) continua exigindo sessão ou CRON_SECRET.
   const isLojaPublica =
-    pathname === "/comprar" || pathname.startsWith("/comprar/") ||
+    pathname === "/loja" || pathname.startsWith("/loja/") || // "/loja-admin" (painel) NÃO casa: continua exigindo sessão
     // lista EXATA: rota nova em /api/loja/** nasce protegida
     pathname === "/api/loja/publico/checkout" ||
     /^\/api\/loja\/publico\/pedido\/\d{1,12}$/.test(pathname) ||

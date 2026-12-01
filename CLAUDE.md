@@ -333,7 +333,7 @@ da recepção chegou a ter 2 meses em setembro) — explicar isso ao comparar me
 
 ## Módulo Loja — fase 1 (27/11/2026; pedidos/pagamentos/cupons ainda NÃO existem)
 
-- Admin em `/loja` (`src/app/(sistema)/loja/page.tsx`), API `/api/loja/admin/*` (só ADMIN), código em
+- Admin em `/loja-admin` (`src/app/(sistema)/loja-admin/page.tsx`; item "Loja" do menu), API `/api/loja/admin/*` (só ADMIN), código em
   `src/lib/loja/` (`loja-db.ts` DDL, `estoque.ts`, `produtos.ts`, `validacao.ts`, `admin-api.ts`).
 - **Estoque = livro-razão append-only (`LojaEstoqueMov`) + saldo em cache (`LojaEstoqueSaldo`) na MESMA
   transação**, com reserva de validade curta. Ordem de trava: saldo (`FOR UPDATE`) primeiro, reserva depois;
@@ -354,7 +354,7 @@ da recepção chegou a ter 2 meses em setembro) — explicar isso ao comparar me
 
 ## Módulo Loja — fase 2: pedido + Pix Sicoob (30/11/2026; checkout AINDA NÃO ligado ao público)
 
-- Vitrine pública vai em **`/comprar`** (mesmo domínio; `/loja` é o admin). Aba "Vendas no site" no admin.
+- Vitrine pública em **`/loja`** (painel de gestão em `/loja-admin`; `/comprar/*` redireciona para `/loja/*`). Aba "Vendas no site" no admin.
 - Fluxo (`src/lib/loja/pedidos.ts`): checkout valida → grava pedido+itens+pagamento `criando` numa transação
   (limites por IP e teto de abertos conferidos ali dentro, sob `pg_advisory_xact_lock`) → reserva estoque (20 min)
   → cria a cobrança Pix (15 min) → `pendente`. Falha em qualquer passo cancela o pedido e devolve a reserva.
@@ -366,7 +366,7 @@ da recepção chegou a ter 2 meses em setembro) — explicar isso ao comparar me
 - Pagamento tardio (pedido expirado/cancelado): reserva de novo e baixa; sem estoque → `pago_sem_estoque` (aparece em
   destaque no admin; ação "reprocessar" após repor estoque, ou "reembolsado"). Reembolso EXIGE decidir se devolve ao
   estoque (devolve só o vendido do pedido, pelo livro-razão). O reembolso do Pix em si é feito no app do banco.
-- Rotas públicas liberadas no middleware por lista EXATA (`/comprar`, `/api/loja/publico/checkout`,
+- Rotas públicas liberadas no middleware por lista EXATA (`/loja`, `/loja/*`, `/api/loja/publico/checkout`,
   `/api/loja/publico/pedido/<n>`, `/api/loja/webhooks/sicoob-pix`); o resto de `/api/loja/**` exige sessão/CRON_SECRET.
 - **Falta configurar na Vercel antes de ligar:** `LOJA_PIX_WEBHOOK_SECRET`, `LOJA_DADOS_KEY` (obrigatória em
   produção: sem ela o checkout falha fechado), `CRON_SECRET` (já existe). Chave Pix: campo na aba "Vendas no site".
@@ -379,14 +379,15 @@ da recepção chegou a ter 2 meses em setembro) — explicar isso ao comparar me
 - Cliente Pix: `src/lib/bank/sicoob-pix-client.ts` (valida o certificado do servidor, ao contrário do cliente de extrato
   que usa `rejectUnauthorized:false`; token em cache em memória).
 
-## Módulo Loja — fase 3: vitrine pública `/comprar` (30/11/2026)
+## Módulo Loja — fase 3: vitrine pública `/loja` (30/11/2026)
 
-- Páginas: `/comprar` (lista; produto único redireciona), `/comprar/[slug]` (produto + checkout, `ProdutoView.tsx`),
-  `/comprar/pedido/[numero]` (QR Pix + copia e cola, contador, consulta a cada 4 s só enquanto aguarda). O token do
+- Páginas: `/loja` (home da loja), `/loja/[slug]` (produto + checkout, `ProdutoView.tsx`), `/loja/pedidos` (Meus pedidos),
+  `/loja/pedido/[numero]` (QR Pix + copia e cola, contador, consulta a cada 4 s só enquanto aguarda). O token do
   pedido vai em `#t=` (fragmento, não chega ao servidor), é guardado em `localStorage` e removido da barra de endereço.
 - Leitura pública em `src/lib/loja/vitrine.ts`: só produto `ativo`/variação ativa; NUNCA expõe custo, SKU nem estoque
   exato (só disponível, "poucas" e máximo 10 por compra). Estilo editorial escuro escopado em `.lp` (`comprar.css`).
-- `noindex` ligado no layout enquanto a loja não é divulgada — TROCAR ao lançar. Slug `pedido` é reservado.
+- `noindex` ligado no layout enquanto a loja não é divulgada — TROCAR ao lançar. Slugs `pedido` e `pedidos` são reservados. Imagens/arquivos estáticos da loja ficam em `public/loja/img/`.
+- **Endereço final = `studiotblack.com.br/loja`** (decisão de 01/12/2026): o SITE (Nuxt, repositório `SiteTblack`) repassa por rewrite no `vercel.json` dele `/loja`, `/loja/:path*`, `/api/loja/:path*` e `/_next/:path*` para `https://studiotblack.vercel.app`. A loja não usa cookies; o painel (`/loja-admin`) continua só em `studiotblack.vercel.app`. VERIFICAR após o rewrite: o IP real do cliente chega em `x-forwarded-for` (o limite de pedidos por IP depende disso; se todos caírem no mesmo IP, o limite de 5 pedidos/10 min vira global).
 - `NEXT_PUBLIC_LOJA_WHATSAPP` (opcional, só dígitos com DDI) liga o botão "Falar no WhatsApp"; sem ela o botão some.
 - **Cuidado ao testar localmente:** o `.env` local aponta para o banco de PRODUÇÃO. Produto `ativo` criado para teste
   aparece na loja real; use gateway simulado (nunca o Sicoob) e apague tudo depois (o livro-razão exige desligar o trigger).

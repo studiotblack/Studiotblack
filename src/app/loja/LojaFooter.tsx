@@ -8,7 +8,7 @@ export default function LojaFooter() {
       <div className="lp-footer-in">
         <div className="lp-footer-grade">
           <div className="lp-footer-marca">
-            <a href="/comprar" aria-label="Studio T Black: loja"><img src="/vitrine/logo-tblack.png" alt="Studio T Black" width={42} height={56} /></a>
+            <a href="/loja" aria-label="Studio T Black: loja"><img src="/loja/img/logo-tblack.png" alt="Studio T Black" width={42} height={56} /></a>
             <p>{STUDIO.descricao}</p>
             <div className="lp-social">
               <a href={STUDIO.instagramUrl} target="_blank" rel="noopener noreferrer" aria-label="Instagram @studiotblack">
@@ -28,8 +28,8 @@ export default function LojaFooter() {
           <nav aria-labelledby="lp-f-menu">
             <h2 id="lp-f-menu" className="lp-rotulo">Menu</h2>
             {MENU_SITE.map((l) => <a key={l.label} href={l.href}>{l.label}</a>)}
-            <a href="/comprar">Loja</a>
-            <a href="/comprar/pedidos">Meus pedidos</a>
+            <a href="/loja">Loja</a>
+            <a href="/loja/pedidos">Meus pedidos</a>
           </nav>
 
           <div>

@@ -17,7 +17,7 @@ const navItems = [
   { href: "/produtos",      icon: Package,         label: "Produtos"       },
   { href: "/financeiro",    icon: DollarSign,      label: "Financeiro"     },
   { href: "/compras",       icon: ShoppingCart,    label: "Compras"        },
-  { href: "/loja",          icon: Store,           label: "Loja"           },
+  { href: "/loja-admin",          icon: Store,           label: "Loja"           },
   { href: "/performance",   icon: TrendingUp,      label: "Performance"    },
   { href: "/colaboradores", icon: UserCheck,       label: "Colaboradores"  },
   { href: "/relatorios",    icon: BarChart3,       label: "Relatórios"     },

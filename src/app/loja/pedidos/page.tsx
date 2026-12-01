@@ -55,13 +55,13 @@ export default function MeusPedidosPage() {
       {itens && itens.length === 0 && (
         <div className="lp-vazio">
           Nenhum pedido neste aparelho ainda.
-          <p><a className="lp-btn-sec" href="/comprar">Ver produtos</a></p>
+          <p><a className="lp-btn-sec" href="/loja">Ver produtos</a></p>
         </div>
       )}
       {itens && itens.length > 0 && (
         <div className="lp-lista-pedidos">
           {itens.map((p) => (
-            <a key={p.numero} href={`/comprar/pedido/${p.numero}`}>
+            <a key={p.numero} href={`/loja/pedido/${p.numero}`}>
               <span><b>Pedido nº {p.numero}</b><br /><span className="lp-nota">{ROTULO[p.status] ?? p.status}</span></span>
               <b style={{ color: "var(--primary)" }}>{brl(p.totalCentavos)}</b>
             </a>
